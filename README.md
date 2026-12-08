@@ -64,16 +64,16 @@ allow. The only real isolation boundary for such a workload is one container
 
 ```bash
 # 1) build the harness base image
-./build.sh                       # -> userlandhost-base:latest
+./build.sh # -> userlandhost-base:latest
 
 # 2) build and try the bundled example workload
 docker build -t userlandhost-template:latest examples/template
 docker run -d --name demo_gw \
-    -e ULH_ROLE=gateway \
-    -v /var/run/docker.sock:/var/run/docker.sock \
-    -p 2222:2222 userlandhost-template:latest
+  -e ULH_ROLE=gateway \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -p 2222:2222 userlandhost-template:latest
 
-ssh -p 2222 user@localhost      # password: user  → your own instance
+ssh -p 2222 user@localhost # password: user
 # inside: an unprivileged shell; root owns /root/secret; disconnect destroys it
 ```
 
@@ -142,8 +142,7 @@ RUN chmod 0755 /opt/userlandhost/boot.sh
 ```
 base/              the userlandhost-base image
   Dockerfile
-  scripts/         entrypoint, gateway/instance init, spawner (setuid), launcher,
-                   default policy
+  scripts/         entrypoint, gateway/instance init, spawner (setuid), launcher, default policy
 examples/          docker-compose wiring + template/ (a minimal example workload)
 docs/              ARCHITECTURE.md — the model and the security caveats
 build.sh           build userlandhost-base:latest
@@ -176,13 +175,12 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full threat model.
 ## Development
 
 ```bash
-./build.sh                                   # userlandhost-base:latest
-docker build -t userlandhost-template:latest examples/template
-# smoke-test the full chain (gateway -> isolated instance -> shell):
+./build.sh # userlandhost-base:latest
+docker build -t userlandhost-template:latest examples/template # smoke-test the full chain (gateway -> isolated instance -> shell):
 docker run -d --name demo_gw -e ULH_ROLE=gateway \
-    -v /var/run/docker.sock:/var/run/docker.sock -p 2222:2222 \
-    userlandhost-template:latest
-ssh -p 2222 user@localhost                   # password: user
+  -v /var/run/docker.sock:/var/run/docker.sock -p 2222:2222 \
+  userlandhost-template:latest
+ssh -p 2222 user@localhost # password: user
 docker rm -f demo_gw
 ```
 
