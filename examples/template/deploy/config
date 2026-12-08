@@ -1,0 +1,20 @@
+# Example workload policy (userlandhost harness).
+ULH_NAME=template
+ULH_IMAGE=userlandhost-template:latest   # must match the compose `image:` tag
+
+ULH_FRONTEND=ssh
+ULH_PORT=2222
+
+# No mount/loop primitive here, so least privilege: no --privileged.
+ULH_PRIVILEGED=0
+ULH_NETWORK=none
+
+ULH_MEMORY=256m
+ULH_CPUS=0.25
+ULH_PIDS=100
+ULH_TTL=1800
+ULH_IDLE=600
+ULH_MAX_INSTANCES=16
+
+ULH_USER=user
+ULH_SECRET_PATH=/root/secret

@@ -1,0 +1,33 @@
+# userlandhost policy — DEFAULTS. Shipped as /etc/userlandhost/config; each
+# workload overrides it by COPYing its own. Sourced as shell by root — author-
+# baked, read-only, never writable by the connecting user.
+
+# ULH_IMAGE MUST equal the compose `image:` tag (gateway and instance share it).
+ULH_NAME=workload
+ULH_IMAGE=userlandhost-base:latest
+
+# Front-end: ssh (password + forced command) or tcp (raw nc-style).
+ULH_FRONTEND=ssh
+ULH_PORT=2222
+
+# Privileges: ULH_PRIVILEGED=1 for full --privileged (mount/loop); else list
+# ULH_CAPS / ULH_DEVICES for least privilege.
+ULH_PRIVILEGED=0
+ULH_CAPS=
+ULH_DEVICES=
+ULH_NETWORK=none
+ULH_SETUP_LOOP=0
+
+# Per-instance resource caps + lifetime.
+ULH_MEMORY=512m
+ULH_CPUS=0.5
+ULH_PIDS=200
+ULH_STORAGE_SIZE=     # writable-layer cap, e.g. 2g (needs a quota-capable driver; empty = off)
+ULH_TTL=1800          # hard seconds per session
+ULH_IDLE=600          # idle TMOUT seconds (0 = off)
+ULH_MAX_INSTANCES=32  # concurrent instances of this workload
+
+# User drop-in. ULH_COMMAND empty => login shell; else run it as ULH_USER.
+ULH_USER=user
+ULH_SECRET_PATH=/root/secret
+ULH_COMMAND=
