@@ -200,6 +200,36 @@ Invariants to keep:
 
 ---
 
+## Publishing
+
+The reusable artifact is the **`userlandhost-base`** image; others consume it
+with `FROM <registry>/<you>/userlandhost-base:<tag>`. [`publish.sh`](publish.sh)
+builds a multi-arch image (`linux/amd64,linux/arm64`), logs in to the registry,
+and pushes.
+
+```bash
+# Interactive login (prompts once):
+REPO=docker.io/<you>/userlandhost-base ./publish.sh v0.1.0
+REPO=ghcr.io/<you>/userlandhost-base   ./publish.sh v0.1.0
+
+# Non-interactive (CI): credentials via env, piped through --password-stdin.
+REGISTRY_USER=<you> REGISTRY_PASSWORD=<token> \
+  REPO=ghcr.io/<you>/userlandhost-base ./publish.sh v0.1.0
+```
+
+The registry host is taken from `REPO`. The script logs in before pushing —
+non-interactively when `REGISTRY_USER` + `REGISTRY_PASSWORD` are set, otherwise
+with an interactive `docker login` prompt; pass `SKIP_LOGIN=1` if you are already
+authenticated. No credential is stored by the script.
+
+The image is tagged `:<VERSION>` (the first argument, or `git describe` if
+omitted) and `:latest`. `PLATFORMS` overrides the architectures; `PUSH=0` builds
+without pushing (and skips login). Prefer versioned tags over relying on
+`:latest`, and on GHCR remember to flip the new package to public in its GitHub
+settings if you want it pullable without auth.
+
+---
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
