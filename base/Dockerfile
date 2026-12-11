@@ -37,7 +37,10 @@ RUN set -eux; \
     install -o root -g root -m 0755 /opt/userlandhost/scripts/gateway-init.sh   /usr/local/bin/userlandhost-gateway-init; \
     install -o root -g root -m 0755 /opt/userlandhost/scripts/instance-init.sh  /usr/local/bin/userlandhost-instance-init; \
     install -o root -g root -m 0755 /opt/userlandhost/scripts/run-instance.sh   /usr/local/bin/userlandhost-run-instance; \
-    gcc -O2 -Wall -Wextra -Werror=implicit-function-declaration -Werror=int-conversion \
+    gcc -std=gnu11 -O2 \
+        -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion \
+        -Wcast-qual -Wwrite-strings -Wstrict-prototypes -Wmissing-prototypes \
+        -Wformat=2 -Wundef -Wvla -Werror \
         -o /usr/local/bin/userlandhost-spawn /opt/userlandhost/scripts/spawn.c; \
     chown root:root /usr/local/bin/userlandhost-spawn; \
     chmod 4755 /usr/local/bin/userlandhost-spawn; \
