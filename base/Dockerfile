@@ -1,7 +1,4 @@
-# userlandhost-base — the shared workload-hosting harness. Workloads build FROM
-# this, add their system + /etc/userlandhost/config + optional boot.sh, and get
-# the gateway/instance roles, isolation, secret injection, caps and timeouts for
-# free. See README.md for the authoring contract.
+# userlandhost-base
 
 FROM debian:bookworm-slim
 
@@ -30,7 +27,7 @@ RUN set -eux; \
     install -o root -g root -m 0755 /tmp/docker/docker /usr/local/bin/docker; \
     rm -rf /tmp/docker
 
-# Harness scripts, setuid spawner, default policy.
+# Harness scripts, spawner, default config.
 COPY scripts/ /opt/userlandhost/scripts/
 RUN set -eux; \
     install -o root -g root -m 0755 /opt/userlandhost/scripts/entrypoint.sh     /usr/local/bin/userlandhost-entrypoint; \
@@ -47,16 +44,12 @@ RUN set -eux; \
     mkdir -p /etc/userlandhost; \
     install -o root -g root -m 0644 /opt/userlandhost/scripts/config.defaults /etc/userlandhost/config
 
-# Drop the compiler (only needed to build the spawner) to keep the base lean.
-RUN apt-get purge -y gcc libc6-dev 2>/dev/null || true; \
-    apt-get autoremove -y 2>/dev/null || true
-
-# No login banner: drop the base image's motd and its pam_motd hooks.
+# drop Debian's own motd and pam_motd so they don't interfere with out banners.
 RUN rm -f /etc/motd \
     && rm -f /etc/update-motd.d/* 2>/dev/null || true; \
     sed -i '/pam_motd/d' /etc/pam.d/sshd 2>/dev/null || true
 
-# Default unprivileged account (workloads may override).
+# Default user (workloads may override).
 RUN useradd -m -s /bin/bash -d /home/user user \
     && echo 'user:user' | chpasswd
 
@@ -82,5 +75,4 @@ RUN mkdir -p /var/run/sshd \
         'ForceCommand /usr/local/bin/userlandhost-spawn' >> /etc/ssh/sshd_config \
     && rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
 
-EXPOSE 2222
 ENTRYPOINT ["/usr/local/bin/userlandhost-entrypoint"]

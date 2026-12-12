@@ -1,5 +1,4 @@
 #!/bin/sh
-# One image, two roles, selected by ULH_ROLE (default gateway).
 
 set -e
 

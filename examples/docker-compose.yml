@@ -1,29 +1,20 @@
-# Run a userlandhost workload with docker compose. Build the base first
-# (../build.sh), then: docker compose -f examples/docker-compose.yml up -d --build
-# Each service is a GATEWAY; it spawns an isolated instance per connection.
-
 services:
-  # The bundled example workload (SSH on host port 2222).
   template:
     build:
       context: ./template
       dockerfile: Dockerfile
-    image: userlandhost-template:latest # MUST equal ULH_IMAGE in the workload's config
+    image: userlandhost-template:latest
     restart: always
     environment:
       ULH_ROLE: gateway
     ports:
       - "2222:2222"
     volumes:
-      # Lets the spawner start sibling instances. Safe: no gateway shell.
       - /var/run/docker.sock:/var/run/docker.sock
-    # Gateway is unprivileged; instances get their own caps.
     mem_limit: 256m
     cpus: 0.25
     pids_limit: 200
 
-  # A second workload with a build-secret would look like:
-  #
   # myapp:
   #   build:
   #     context: ./myapp

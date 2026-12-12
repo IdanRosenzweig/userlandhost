@@ -1,7 +1,5 @@
 #!/bin/bash
-# Instance role: the throwaway per-connection box. As root it preps the sandbox,
-# runs the author's boot hook, then drops to an unprivileged shell (or a fixed
-# command) under a hard TTL. All of it dies when the user disconnects.
+# Instance role: throwaway per-connection box.
 
 set -Eeuo pipefail
 
@@ -9,18 +7,10 @@ CONF=/etc/userlandhost/config
 # shellcheck source=/dev/null
 [ -r "$CONF" ] && . "$CONF"
 
-user="${ULH_USER:-user}"
-secret_path="${ULH_SECRET_PATH:-/root/secret}"
-ttl="${ULH_TTL:-1800}"
-idle="${ULH_IDLE:-600}"
+# Strip harness-only artifacts
+rm -f /usr/local/bin/userlandhost-spawn /usr/local/bin/docker 2>/dev/null || true
 
-# 0) Strip harness-only artifacts that must not be reachable from inside the
-#    sandbox: the setuid-root spawner (unneeded here, and local-root surface in a
-#    non-privileged workload) and the docker CLI (no socket is mounted here).
-chmod u-s /usr/local/bin/userlandhost-spawn 2>/dev/null || true
-rm -f /usr/local/bin/docker 2>/dev/null || true
-
-# 1) Loop device nodes for mount workloads (needs ULH_PRIVILEGED=1).
+# Loop device nodes for mounts
 if [ "${ULH_SETUP_LOOP:-0}" = 1 ]; then
     modprobe loop 2>/dev/null || true
     [ -e /dev/loop-control ] || mknod -m 0660 /dev/loop-control c 10 237 2>/dev/null || true
@@ -29,32 +19,55 @@ if [ "${ULH_SETUP_LOOP:-0}" = 1 ]; then
     done
 fi
 
-# 2) Optional per-instance secret via $ULH_SECRET (else one baked at build).
+# Per-instance secret
 if [ -n "${ULH_SECRET:-}" ]; then
+    secret_path="${ULH_SECRET_PATH:-/root/secret}"
     printf '%s\n' "${ULH_SECRET}" >"${secret_path}"
     chown root:root "${secret_path}"
     chmod 0400 "${secret_path}"
 fi
 unset ULH_SECRET
 
-# 3) Author boot hook: start the workload's daemons.
+# Workload's boot hook
 if [ -x /opt/userlandhost/boot.sh ]; then
     /opt/userlandhost/boot.sh
 fi
 
-# 4) Idle timeout for the shell (hard TTL enforced below).
-if [ "${idle}" -gt 0 ] 2>/dev/null; then
-    printf '%s\n' "TMOUT=${idle}" 'readonly TMOUT' 'export TMOUT' \
+# Idle timeout
+timeout_idle="${ULH_TIMEOUT_IDLE:-600}"
+if [ "${timeout_idle}" -gt 0 ] 2>/dev/null; then
+    printf '%s\n' "TMOUT=${timeout_idle}" 'readonly TMOUT' 'export TMOUT' \
         >/etc/profile.d/userlandhost-idle.sh
 fi
 
-# 5) Hand off to the user, under the hard TTL.
+# Start the session: either a fixed command, or an interactive shell
+show_banners() {
+    if [ "${ULH_BANNER:-1}" = 1 ]; then
+        cat <<'EOF'
+============================================================
+Welcome to userlandhost.
+This is a private, disposable instance, reset when you disconnect.
+============================================================
+EOF
+    fi
+    local banner="${ULH_WORKLOAD_BANNER:-}"
+    if [ -n "${banner}" ] && [ -e "${banner}" ]; then
+        if [ -x "${banner}" ]; then
+            "${banner}" || true
+        else
+            cat -- "${banner}" || true
+        fi
+    fi
+    return 0
+}
+
+timeout_total="${ULH_TIMEOUT_TOTAL:-1800}"
+user="${ULH_USER:-user}"
 if [ -n "${ULH_COMMAND:-}" ]; then
-    # Fixed command as the unprivileged user.
-    exec timeout -k 5 "${ttl}" \
+    exec timeout -k 5 "${timeout_total}" \
         setpriv --reuid "$(id -u "${user}")" --regid "$(id -g "${user}")" \
                 --init-groups -- /bin/sh -lc "${ULH_COMMAND}"
 else
-    # Interactive login shell.
-    exec timeout -k 5 "${ttl}" su - "${user}"
+    show_banners
+    exec timeout -k 5 "${timeout_total}" su - "${user}"
 fi

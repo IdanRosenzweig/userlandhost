@@ -1,7 +1,6 @@
 #!/bin/bash
-# Root-owned launcher (invoked by the already-root spawner). Reads the policy
-# and `docker run`s one throwaway instance for this connection, wiring the
-# user's stdio in. `--rm` + the hard TTL destroy it. $1 = tty|notty.
+# Root-owned launcher (invoked by the already-root spawner): reads the policy and `docker run`s one throwaway instance.
+# $1 = tty|notty.
 
 set -u
 
@@ -34,8 +33,7 @@ else
     for d in "${_devs[@]}"; do [ -n "$d" ] && args+=(--device "$d"); done
 fi
 
-# Optional writable-layer cap. Needs a quota-capable storage driver (e.g. overlay2
-# on xfs with pquota); left empty by default so the harness runs anywhere.
+# Optional writable-layer cap (needs a quota-capable storage driver; empty = off).
 [ -n "${ULH_STORAGE_SIZE:-}" ] && args+=(--storage-opt "size=${ULH_STORAGE_SIZE}")
 
 args+=(

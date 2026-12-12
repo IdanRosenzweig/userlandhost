@@ -1,7 +1,6 @@
-// userlandhost-spawn: per-connection gateway entry point (sshd ForceCommand /
-// socat EXEC). setuid-root so the unprivileged SSH login can reach the docker
-// socket. Scrubs the env, becomes root, execs the root-owned launcher. Takes no
-// arguments and reads nothing the connecting user controls.
+// userlandhost-spawn: setuid-root gateway entry point (sshd ForceCommand / socat EXEC).
+// Scrubs the env, becomes root, execs the root-owned launcher.
+// Takes no arguments and reads nothing the connecting user controls.
 
 #define _GNU_SOURCE
 #include <stdio.h>
@@ -39,8 +38,7 @@ int main(void) {
   setenv("PATH", SAFE_PATH, 1);
   setenv("TERM", term, 1);
 
-  // Become fully root (ruid too) so docker can open the socket and root
-  // survives the exec.
+  // Become fully root (ruid too) so root survives the exec.
   if (setgid(0) != 0 || setuid(0) != 0) {
     fprintf(stderr, "userlandhost: not installed setuid-root\n");
     return 1;

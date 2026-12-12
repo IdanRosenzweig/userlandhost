@@ -1,112 +1,63 @@
 # Architecture & threat model
 
-## The problem it solves
+## The problem
 
-Hosting an interactive **userland environment** for many users at once is not
-trivial when the environment needs **real root inside the box** and the work
-done there drives a kernel primitive — an arbitrary mount, a loop device, a raw
-syscall — that needs **real `CAP_SYS_ADMIN`**.
+Hosting an interactive userland for many users at once is hard when the box needs **real root** and the work drives a kernel primitive — an arbitrary mount, a loop device, a raw syscall — that needs **real `CAP_SYS_ADMIN`**.
+These collide with "many users, isolated from each other":
 
-Those two facts collide with "many users, isolated from each other":
+- On a shared kernel, the only thing that confines a process which reaches uid 0 to one tenant is a **user namespace**.
+- But the primitives these workloads need (mounting a loop/block filesystem, etc.) are **not permitted inside a user namespace**.
 
-- On a shared kernel, the only mechanism that confines a process which reaches
-  uid 0 to one tenant is a **user namespace** (its root maps to an unprivileged
-  host uid).
-- But the kernel primitives these workloads rely on — mounting a block/loop
-  filesystem, for instance — are **not permitted inside a user namespace**.
-
-So you cannot both (a) let the privileged primitive succeed and (b) confine
-each rooted user inside *one shared* container. The isolation boundary has to be
-**one container (or VM) per connection**.
-
-`userlandhost` implements exactly that boundary, and makes it a few lines of
-config to adopt.
+So you cannot both let the privileged primitive succeed and confine each rooted user inside *one shared* container.
+The isolation boundary must be **one container (or VM) per connection** — which is what userlandhost provides.
 
 ## Design
 
-One Docker **image**, two **roles**, selected by `ULH_ROLE`.
+One image, two roles, selected by `ULH_ROLE`.
 
 ### Gateway (`ULH_ROLE=gateway`)
 
-The always-on front-end — the only long-lived container. It runs **only** a
-front-end (`sshd` or `socat`) and never executes workload code. Every
-connection is funneled through `userlandhost-spawn`:
+The only long-lived container.
+Runs **only** a front-end (`sshd` or `socat`), never workload code, and funnels every connection through `userlandhost-spawn`:
 
-- **SSH** front-end: `sshd` with `ForceCommand /usr/local/bin/userlandhost-spawn`,
-  password login as `user`, and forwarding/agent/tty-escape hardening. The
-  forced command means the user's requested command is ignored and they never
-  reach a gateway shell.
-- **TCP** front-end: `socat TCP-LISTEN:…,fork EXEC:userlandhost-spawn,pty` — one
-  forked spawner per connection, raw `nc`-style.
+- **SSH:** `sshd` with `ForceCommand /usr/local/bin/userlandhost-spawn`, password login as `user`, forwarding/agent/tty-escape hardening. The user never reaches a gateway shell.
+- **TCP:** `socat TCP-LISTEN:…,fork EXEC:userlandhost-spawn,pty` — one forked spawner per connection.
 
-`userlandhost-spawn` is a tiny **setuid-root** C program. It scrubs the
-environment, keeps only a sane `PATH`/`TERM`, becomes full root, and `exec`s the
-root-owned launcher. It is setuid because under SSH the forced command runs as
-the unprivileged login user, yet needs to reach the host docker socket. It
-takes no arguments and reads nothing the connecting user controls.
+`userlandhost-spawn` is a tiny **setuid-root** C program: it scrubs the environment, keeps a sane `PATH`/`TERM`, becomes full root, and `exec`s the launcher.
+Setuid because under SSH the forced command runs as the unprivileged user yet must reach the host docker socket; it takes no arguments and reads nothing the user controls.
 
-The launcher (`userlandhost-run-instance`) reads the author-baked policy
-(`/etc/userlandhost/config`) and `exec`s a single `docker run` for a fresh
-instance, wiring the user's stdio (TTY) in. `--rm` plus the instance's hard
-TTL destroy it.
+The launcher (`userlandhost-run-instance`) reads the baked policy and `exec`s one `docker run` for a fresh instance, wiring the user's TTY in.
+`--rm` + the hard TTL destroy it.
 
 ### Instance (`ULH_ROLE=instance`)
 
-A fresh, throwaway, per-connection container owned by exactly one connection. As
-root it: creates loop device nodes (if requested), injects a secret (if a
-per-instance one was passed), runs the author's `/opt/userlandhost/boot.sh` to
-start daemons, then drops the connecting user to an unprivileged login shell (or
-a fixed command) under a hard `timeout` and an idle `TMOUT`. `--network none`,
-resource caps, and a per-workload concurrency cap bound it.
+A throwaway container owned by one connection.
+As root it creates loop nodes (if requested), injects a per-instance secret (if passed), runs the author's `/opt/userlandhost/boot.sh`, then drops the user to an unprivileged shell (or a fixed command) under a hard `timeout` and idle `TMOUT`.
+`--network none`, resource caps, and a per-workload concurrency cap bound it.
 
-### Why one image for both roles
-
-The gateway must `docker run` the *instance* image; making them the same image
-(differing only by `ULH_ROLE`) means there is exactly one image to build and
-publish, and the instance tag the launcher references is simply the workload's
-own image. The gateway stays unprivileged; privileges are granted per
-`docker run` for instances only.
+One image for both roles means there is exactly one image to build and publish, and the instance tag the launcher references is the workload's own image.
+The gateway stays unprivileged; privileges are granted per `docker run` for instances.
 
 ## Isolation properties
 
-- ✅ **Users are isolated from each other.** Separate namespaces, separate
-  filesystems, separate daemons, separate secret. One user's actions — root
-  included — cannot touch another user's instance.
-- ✅ **No pre-escalation secret leak.** An injected secret is `0400 root`; the
-  user starts unprivileged.
-- ✅ **The privileged primitive works.** Instances get real `CAP_SYS_ADMIN` /
-  loop devices, so mount-based operations function.
-- ✅ **Bounded.** Per-instance memory/cpu/pid caps, hard TTL, idle timeout, and
-  a per-workload concurrent-instance cap; `--rm` cleans up on disconnect.
+- **Users are isolated from each other** — separate namespaces, filesystems, daemons, secret.
+- **No pre-escalation secret leak** — an injected secret is `0400 root`; the user starts unprivileged.
+- **The privileged primitive works** — instances get real `CAP_SYS_ADMIN` / loop devices.
+- **Bounded** — per-instance memory/cpu/pid caps, hard TTL, idle timeout, concurrency cap; `--rm` cleans up on disconnect.
 
 ## The caveat: privileged instances can escape to the host
 
-An instance that is `--privileged` (or holds `CAP_SYS_ADMIN`) can be escaped to
-the host by a user who reaches root. That is inherent to hosting a real-root
-kernel-primitive workload on a shared kernel — not specific to this harness.
+A `--privileged` instance (or one holding `CAP_SYS_ADMIN`) can be escaped to the host by a user who reaches root — inherent to hosting a real-root kernel-primitive workload on a shared kernel.
 Mitigations, strongest last:
 
-1. **Disposable host.** Run the fleet on a dedicated throwaway VM, rebuilt
-   regularly. A host escape then costs nothing.
-2. **Least privilege.** Prefer `ULH_PRIVILEGED=0` with explicit `ULH_CAPS` /
-   `ULH_DEVICES` when the workload does not truly need everything. Smaller
-   surface, though `CAP_SYS_ADMIN` alone is already powerful.
-3. **MicroVM runtime.** Run instances under Kata Containers or Firecracker
-   (`docker run --runtime=kata …` in the launcher). A separate kernel per
-   instance is the only option that truly contains a host escape while still
-   allowing the privileged primitive.
+1. **Disposable host** — run the fleet on a dedicated throwaway VM.
+2. **Least privilege** — prefer `ULH_PRIVILEGED=0` with explicit `ULH_CAPS` / `ULH_DEVICES`.
+3. **MicroVM runtime** — run instances under Kata or Firecracker (`docker run --runtime=…`); a separate kernel per instance is the only true containment.
 
-Secondary surface: the gateway mounts the host docker socket, so a bypass of
-the forced command would equal host root. The setuid spawner plus the
-locked-down sshd keep it to a single fixed action; keep the gateway
-unprivileged and, again, the host disposable. For extra depth, front the socket
-with a rootless proxy that only permits `run` of the workload image.
+Secondary surface: the gateway mounts the host docker socket, so bypassing the forced command equals host root.
+The setuid spawner plus the locked-down sshd keep it to one fixed action — keep the gateway unprivileged and the host disposable.
 
 ## Trust boundaries
 
-- **Author-trusted, baked read-only:** `/etc/userlandhost/config`, the harness
-  scripts, the spawner. Never make them writable by the unprivileged user, and
-  keep author-only material out of the image.
-- **User-controlled, untrusted:** everything inside a live instance. Treat a
-  rooted instance as fully compromised — which is fine, because it is
-  disposable and isolated.
+- **Author-trusted, baked read-only:** `/etc/userlandhost/config`, the harness scripts, the spawner. Never writable by the user; keep author-only material out of the image.
+- **User-controlled, untrusted:** everything inside a live instance. Treat a rooted instance as fully compromised — fine, because it is disposable and isolated.
