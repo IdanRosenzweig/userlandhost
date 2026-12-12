@@ -6,6 +6,7 @@ ULH_IMAGE=userlandhost-base:latest
 
 ULH_FRONTEND=ssh
 ULH_PORT=2222
+ULH_SSH_HOST_KEY=
 
 ULH_PRIVILEGED=0
 ULH_CAPS=

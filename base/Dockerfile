@@ -1,5 +1,3 @@
-# userlandhost-base
-
 FROM debian:bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -53,26 +51,7 @@ RUN rm -f /etc/motd \
 RUN useradd -m -s /bin/bash -d /home/user user \
     && echo 'user:user' | chpasswd
 
-# sshd: password login as the unprivileged user, pinned to the spawner.
-# gateway-init generates host keys at runtime so every deployment gets unique keys.
-RUN mkdir -p /var/run/sshd \
-    && sed -i 's/#\?PermitRootLogin.*/PermitRootLogin no/'                /etc/ssh/sshd_config \
-    && sed -i 's/#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config \
-    && sed -i 's/#\?PermitUserEnvironment.*/PermitUserEnvironment no/'    /etc/ssh/sshd_config \
-    && sed -i 's/#\?AllowTcpForwarding.*/AllowTcpForwarding no/'          /etc/ssh/sshd_config \
-    && sed -i 's/#\?X11Forwarding.*/X11Forwarding no/'                    /etc/ssh/sshd_config \
-    && sed -i 's/#\?AllowAgentForwarding.*/AllowAgentForwarding no/'      /etc/ssh/sshd_config \
-    && sed -i 's/#\?PermitTunnel.*/PermitTunnel no/'                      /etc/ssh/sshd_config \
-    && sed -i 's/#\?ClientAliveInterval.*/ClientAliveInterval 60/'        /etc/ssh/sshd_config \
-    && sed -i 's/#\?ClientAliveCountMax.*/ClientAliveCountMax 5/'         /etc/ssh/sshd_config \
-    && sed -i 's/#\?MaxStartups.*/MaxStartups 30:50:60/'                  /etc/ssh/sshd_config \
-    && sed -i 's/#\?MaxSessions.*/MaxSessions 1/'                         /etc/ssh/sshd_config \
-    && sed -i 's/#\?LoginGraceTime.*/LoginGraceTime 30/'                  /etc/ssh/sshd_config \
-    && sed -i 's/#\?MaxAuthTries.*/MaxAuthTries 3/'                       /etc/ssh/sshd_config \
-    && printf '\n%s\n%s\n%s\n' \
-        'AllowUsers user' \
-        'PermitTTY yes' \
-        'ForceCommand /usr/local/bin/userlandhost-spawn' >> /etc/ssh/sshd_config \
-    && rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
+# drop the base image's sshd host keys
+RUN rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
 
 ENTRYPOINT ["/usr/local/bin/userlandhost-entrypoint"]

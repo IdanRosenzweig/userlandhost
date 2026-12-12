@@ -1,7 +1,3 @@
-// userlandhost-spawn: setuid-root gateway entry point (sshd ForceCommand / socat EXEC).
-// Scrubs the env, becomes root, execs the root-owned launcher.
-// Takes no arguments and reads nothing the connecting user controls.
-
 #define _GNU_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,41 +6,47 @@
 
 #define LAUNCHER "/usr/local/bin/userlandhost-run-instance"
 #define SAFE_PATH "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+#define DEFAULT_TERM "xterm-256color"
 
-// Keep TERM only if it's a sane terminfo token; else fall back.
-static const char *safe_term(const char *t) {
+
+// sanitize term
+static char const* sanitize_term(char const* t) {
   if (!t || !*t || strlen(t) > 32)
-    return "xterm-256color";
+    return DEFAULT_TERM;
+  
   for (const char *p = t; *p; p++) {
     char c = *p;
     int ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
              (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.';
     if (!ok)
-      return "xterm-256color";
+      return DEFAULT_TERM;
   }
   return t;
 }
 
 int main(void) {
-  char term[80];
-  snprintf(term, sizeof term, "%s", safe_term(getenv("TERM")));
-  int tty = isatty(STDIN_FILENO);
-
-  // Scrub the env, install a known-good one.
+  // clean the env, define a new one
   if (clearenv() != 0) {
     fprintf(stderr, "userlandhost: internal error\n");
     return 1;
   }
+
+  //// PATH
   setenv("PATH", SAFE_PATH, 1);
+
+  //// TERM
+  char term[80];
+  snprintf(term, sizeof term, "%s", sanitize_term(getenv("TERM")));
   setenv("TERM", term, 1);
 
-  // Become fully root (ruid too) so root survives the exec.
+  // become root
   if (setgid(0) != 0 || setuid(0) != 0) {
     fprintf(stderr, "userlandhost: not installed setuid-root\n");
     return 1;
   }
 
-  execl(LAUNCHER, LAUNCHER, tty ? "tty" : "notty", (char *)NULL);
+  execl(LAUNCHER, LAUNCHER, isatty(STDIN_FILENO) ? "tty" : "notty", (char*)NULL);
+
   perror("userlandhost: exec launcher");
   return 1;
 }

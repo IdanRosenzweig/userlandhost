@@ -31,8 +31,38 @@ case "${ULH_FRONTEND}" in
             "EXEC:/usr/local/bin/userlandhost-spawn,pty,stderr,setsid,sigint,sane"
         ;;
     ssh)
-        mkdir -p /var/run/sshd
-        ssh-keygen -A >/dev/null
+        mkdir -p /var/run/sshd /etc/ssh/sshd_config.d
+        cat >/etc/ssh/sshd_config.d/userlandhost.conf <<'EOF'
+PermitRootLogin no
+PasswordAuthentication yes
+PermitUserEnvironment no
+AllowTcpForwarding no
+X11Forwarding no
+AllowAgentForwarding no
+PermitTunnel no
+ClientAliveInterval 60
+ClientAliveCountMax 5
+MaxStartups 30:50:60
+MaxSessions 1
+LoginGraceTime 30
+MaxAuthTries 3
+AllowUsers user
+PermitTTY yes
+ForceCommand /usr/local/bin/userlandhost-spawn
+EOF
+        host_key="${ULH_SSH_HOST_KEY:-}"
+        if [ -n "${host_key}" ]; then
+            if [ ! -f "${host_key}" ]; then
+                echo "userlandhost-gateway: ULH_SSH_HOST_KEY=${host_key} not found; refusing to start." >&2
+                exit 1
+            fi
+            chown root:root "${host_key}"
+            chmod 600 "${host_key}"
+            echo "HostKey ${host_key}" >>/etc/ssh/sshd_config.d/userlandhost.conf
+        else
+            ssh-keygen -A >/dev/null
+        fi
+        /usr/sbin/sshd -t
         echo "userlandhost-gateway: SSH front-end on :${port}" >&2
         exec /usr/sbin/sshd -D -e -p "${port}"
         ;;

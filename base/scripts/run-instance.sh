@@ -1,5 +1,5 @@
 #!/bin/bash
-# Root-owned launcher (invoked by the already-root spawner): reads the policy and `docker run`s one throwaway instance.
+# Root-owned launcher (invoked by the already-root spawner): reads the config and `docker run`s one throwaway instance.
 # $1 = tty|notty.
 
 set -u

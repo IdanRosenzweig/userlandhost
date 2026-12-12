@@ -6,8 +6,8 @@ Copy this directory to start.
 
 ## Files
 
-- `Dockerfile` — `FROM userlandhost-base:latest`; adds a demo note under `/opt/demo`, bakes a root-only `/root/secret` (shows the privilege boundary), installs the policy.
-- `deploy/config` — per-workload policy (least privilege: no `--privileged`).
+- `Dockerfile` — `FROM userlandhost-base:latest`; adds a demo note under `/opt/demo`, bakes a root-only `/root/secret` (shows the privilege boundary), installs the config.
+- `deploy/config` — per-workload config (least privilege: no `--privileged`).
 - *(no `boot.sh` — this example starts no daemons.)*
 
 ## Build & run
@@ -27,5 +27,5 @@ As the unprivileged user you can read `/opt/demo/README` but not `/root/secret`;
 
 1. Replace the `RUN` block with your own programs and toolchain.
 2. For daemons, add `deploy/boot.sh` and `COPY` it to `/opt/userlandhost/boot.sh`.
-3. Set privileges/limits in `deploy/config` (e.g. `ULH_PRIVILEGED=1` + `ULH_SETUP_LOOP=1` to mount filesystems).
+3. Set privileges/limits in `deploy/config` (e.g. `ULH_PRIVILEGED=1` for full kernel privileges).
 4. For a per-instance secret, pass `ULH_SECRET` — see the repository README.
