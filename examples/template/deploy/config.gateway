@@ -1,5 +1,5 @@
 ULH_NAME=template
-ULH_IMAGE=userlandhost-template:latest
+ULH_INSTANCE_IMAGE=userlandhost-template-instance:latest
 
 ULH_FRONTEND=ssh
 ULH_PORT=2222
@@ -10,9 +10,4 @@ ULH_NETWORK=none
 ULH_MEMORY=256m
 ULH_CPUS=0.25
 ULH_PIDS=100
-ULH_TIMEOUT_TOTAL=1800
-ULH_TIMEOUT_IDLE=600
 ULH_MAX_INSTANCES=16
-
-ULH_USER=user
-ULH_SECRET_PATH=/root/secret

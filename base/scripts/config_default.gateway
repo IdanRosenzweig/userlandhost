@@ -1,0 +1,19 @@
+# userlandhost gateway default config. Workloads may override with their own config.
+
+ULH_NAME=workload
+ULH_INSTANCE_IMAGE=userlandhost-instance-base:latest
+
+ULH_FRONTEND=ssh
+ULH_PORT=2222
+ULH_SSH_HOST_KEY=
+
+ULH_PRIVILEGED=0
+ULH_CAPS=
+ULH_DEVICES=
+ULH_NETWORK=none
+
+ULH_MEMORY=512m
+ULH_CPUS=0.5
+ULH_PIDS=200
+ULH_STORAGE_SIZE=
+ULH_MAX_INSTANCES=32

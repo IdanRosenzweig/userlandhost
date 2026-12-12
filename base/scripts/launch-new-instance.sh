@@ -1,6 +1,4 @@
 #!/bin/bash
-# Root-owned launcher (invoked by the already-root spawner): reads the config and `docker run`s one throwaway instance.
-# $1 = tty|notty.
 
 set -u
 
@@ -9,15 +7,15 @@ CONF=/etc/userlandhost/config  # author-trusted, baked read-only
 # shellcheck source=/dev/null
 . "$CONF"
 
-: "${ULH_IMAGE:?userlandhost: ULH_IMAGE must be set}"
+: "${ULH_INSTANCE_IMAGE:?userlandhost: ULH_INSTANCE_IMAGE must be set}"
 name="${ULH_NAME:-workload}"
 label="userlandhost_instance=${name}"
 docker=/usr/local/bin/docker
 
-# Concurrency cap: count only this workload's live instances.
+# Maximum instances limit
 active="$("$docker" ps -q --filter "label=${label}" 2>/dev/null | wc -l | tr -d ' ')"
 if [ "${active:-0}" -ge "${ULH_MAX_INSTANCES:-32}" ]; then
-    echo "userlandhost: this service is at capacity (${active} active). try again shortly." >&2
+    echo "userlandhost: this service reached maximum instances limit (${active} active). try again shortly." >&2
     exit 1
 fi
 
@@ -33,7 +31,6 @@ else
     for d in "${_devs[@]}"; do [ -n "$d" ] && args+=(--device "$d"); done
 fi
 
-# Optional writable-layer cap (needs a quota-capable storage driver; empty = off).
 [ -n "${ULH_STORAGE_SIZE:-}" ] && args+=(--storage-opt "size=${ULH_STORAGE_SIZE}")
 
 args+=(
@@ -44,9 +41,8 @@ args+=(
     --cpus "${ULH_CPUS:-0.5}"
     --label "$label"
     --stop-timeout 2
-    -e ULH_ROLE=instance
     -e "TERM=${TERM:-xterm-256color}"
-    "$ULH_IMAGE"
+    "$ULH_INSTANCE_IMAGE"
 )
 
 exec "$docker" "${args[@]}"

@@ -7,9 +7,6 @@ CONF=/etc/userlandhost/config
 # shellcheck source=/dev/null
 [ -r "$CONF" ] && . "$CONF"
 
-# Strip harness-only artifacts
-rm -f /usr/local/bin/userlandhost-spawn /usr/local/bin/docker 2>/dev/null || true
-
 # Loop device nodes for mounts
 if [ "${ULH_SETUP_LOOP:-0}" = 1 ]; then
     modprobe loop 2>/dev/null || true
@@ -32,6 +29,10 @@ unset ULH_SECRET
 if [ -x /opt/userlandhost/boot.sh ]; then
     /opt/userlandhost/boot.sh
 fi
+
+# Remove the instance's own harness bootstrap and config
+rm -f /usr/local/bin/userlandhost-instance-init
+rm -rf /etc/userlandhost
 
 # Idle timeout
 timeout_idle="${ULH_TIMEOUT_IDLE:-600}"

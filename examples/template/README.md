@@ -6,26 +6,25 @@ Copy this directory to start.
 
 ## Files
 
-- `Dockerfile` — `FROM userlandhost-base:latest`; adds a demo note under `/opt/demo`, bakes a root-only `/root/secret` (shows the privilege boundary), installs the config.
-- `deploy/config` — per-workload config (least privilege: no `--privileged`).
+- `Dockerfile` — two targets: a **gateway** (`FROM userlandhost-gateway-base`) and an **instance** (`FROM userlandhost-instance-base`) that adds a demo note under `/opt/demo` and a root-only `/root/secret` (shows the privilege boundary).
+- `deploy/config.gateway` — front-end + spawn config (ports, instance image, limits; least privilege: no `--privileged`).
+- `deploy/config.instance` — session config (login user, timeouts, secret path).
 - *(no `boot.sh` — this example starts no daemons.)*
 
 ## Build & run
 
 ```bash
-../../build.sh
-docker build -t userlandhost-template:latest .
-docker run -d --name demo_gw -e ULH_ROLE=gateway \
-    -v /var/run/docker.sock:/var/run/docker.sock \
-    -p 2222:2222 userlandhost-template:latest
-ssh -p 2222 user@localhost                         # password: user
+../../scripts/build.sh          # base images (once)
+../build.sh                     # this workload's gateway + instance images
+docker compose -f ../docker-compose.yml up -d
+ssh -p 2222 user@localhost      # password: user
 ```
 
 As the unprivileged user you can read `/opt/demo/README` but not `/root/secret`; disconnecting destroys the instance.
 
 ## Adapting it
 
-1. Replace the `RUN` block with your own programs and toolchain.
-2. For daemons, add `deploy/boot.sh` and `COPY` it to `/opt/userlandhost/boot.sh`.
-3. Set privileges/limits in `deploy/config` (e.g. `ULH_PRIVILEGED=1` for full kernel privileges).
+1. Replace the instance `RUN` block with your own programs and toolchain.
+2. For daemons, add `deploy/boot.sh` and `COPY` it to `/opt/userlandhost/boot.sh` in the instance target.
+3. Set privileges/limits in `deploy/config.gateway` (e.g. `ULH_PRIVILEGED=1` for full kernel privileges).
 4. For a per-instance secret, pass `ULH_SECRET` — see the repository README.

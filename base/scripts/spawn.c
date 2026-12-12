@@ -4,7 +4,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#define LAUNCHER "/usr/local/bin/userlandhost-run-instance"
+#define LAUNCHER "/usr/local/bin/userlandhost-launch-new-instance"
 #define SAFE_PATH "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 #define DEFAULT_TERM "xterm-256color"
 

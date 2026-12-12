@@ -1,12 +1,13 @@
+# Build the images first, then run the gateway:
+#   ./build.sh
+#   docker compose up -d
+# build.sh builds both targets (gateway + instance); the gateway spawns the
+# instance image per connection (via ULH_INSTANCE_IMAGE in its config).
+
 services:
-  template:
-    build:
-      context: ./template
-      dockerfile: Dockerfile
-    image: userlandhost-template:latest
+  template-gateway:
+    image: userlandhost-template-gateway:latest
     restart: always
-    environment:
-      ULH_ROLE: gateway
     ports:
       - "2222:2222"
     volumes:
@@ -15,17 +16,8 @@ services:
     cpus: 0.25
     pids_limit: 200
 
-  # myapp:
-  #   build:
-  #     context: ./myapp
-  #     dockerfile: Dockerfile
-  #     secrets: [secret_myapp]
-  #   image: userlandhost-myapp:latest
+  # myapp-gateway:
+  #   image: userlandhost-myapp-gateway:latest
   #   restart: always
-  #   environment: { ULH_ROLE: gateway }
   #   ports: [ "2300:2222" ]
   #   volumes: [ "/var/run/docker.sock:/var/run/docker.sock" ]
-  #
-  # secrets:
-  #   secret_myapp:
-  #     file: ./secrets/myapp.txt

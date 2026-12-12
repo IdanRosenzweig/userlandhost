@@ -13,9 +13,9 @@ The isolation boundary must be **one container (or VM) per connection** — whic
 
 ## Design
 
-One image, two roles, selected by `ULH_ROLE`.
+Two images, one per role, built as separate targets of one Dockerfile.
 
-### Gateway (`ULH_ROLE=gateway`)
+### Gateway
 
 The only long-lived container.
 Runs **only** a front-end (`sshd` or `socat`), never workload code, and funnels every connection through `userlandhost-spawn`:
@@ -26,16 +26,17 @@ Runs **only** a front-end (`sshd` or `socat`), never workload code, and funnels 
 `userlandhost-spawn` is a tiny **setuid-root** C program: it scrubs the environment, keeps a sane `PATH`/`TERM`, becomes full root, and `exec`s the launcher.
 Setuid because under SSH the forced command runs as the unprivileged user yet must reach the host docker socket; it takes no arguments and reads nothing the user controls.
 
-The launcher (`userlandhost-run-instance`) reads the baked config and `exec`s one `docker run` for a fresh instance, wiring the user's TTY in.
+The launcher (`userlandhost-launch-new-instance`) reads the baked config and `exec`s one `docker run` for a fresh instance, wiring the user's TTY in.
 `--rm` + the hard TTL destroy it.
 
-### Instance (`ULH_ROLE=instance`)
+### Instance
 
 A throwaway container owned by one connection.
-As root it creates loop nodes (if requested), injects a per-instance secret (if passed), runs the author's `/opt/userlandhost/boot.sh`, then drops the user to an unprivileged shell (or a fixed command) under a hard `timeout` and idle `TMOUT`.
+As root it creates loop nodes (if requested), injects a per-instance secret (if passed), runs the author's `/opt/userlandhost/boot.sh`, strips its own harness scripts, then drops the user to an unprivileged shell (or a fixed command) under a hard `timeout` and idle `TMOUT`.
 `--network none`, resource caps, and a per-workload concurrency cap bound it.
 
-One image for both roles means there is exactly one image to build and publish, and the instance tag the launcher references is the workload's own image.
+The gateway and instance are separate images: the instance holds the workload and the launcher references it via `ULH_INSTANCE_IMAGE`, while the gateway holds the front-end, spawner, and host key.
+Neither image contains the other's material.
 The gateway stays unprivileged; privileges are granted per `docker run` for instances.
 
 ## Isolation properties
@@ -46,3 +47,4 @@ The gateway stays unprivileged; privileges are granted per `docker run` for inst
 ## Trust boundaries
 
 - **User-controlled, untrusted:** everything inside a live instance. Treat a rooted instance as fully compromised.
+- **Kept out of the instance image:** the SSH host key, the spawner, the docker CLI, and the gateway scripts live only in the gateway image; the instance also strips its own harness scripts before the user's shell starts.

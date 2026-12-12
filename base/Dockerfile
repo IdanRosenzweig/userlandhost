@@ -1,17 +1,25 @@
-FROM debian:bookworm-slim
+# userlandhost base images.
 
-ENV DEBIAN_FRONTEND=noninteractive \
-    PYTHONUNBUFFERED=1 \
-    ULH_ROLE=gateway
+# gateway
+FROM debian:bookworm-slim AS gateway
 
-# Harness runtime only (no workload toolchains)
+ENV DEBIAN_FRONTEND=noninteractive
+
 RUN apt-get update && apt-get install --no-install-recommends -y \
-        bash openssh-server socat util-linux \
-        ca-certificates curl procps iproute2 \
-        gcc libc6-dev \
+        ca-certificates openssh-server socat curl gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# docker CLI only (no daemon), as a single static binary.
+## Default login user (workloads may override).
+RUN useradd -m -s /bin/bash -d /home/user user \
+    && echo 'user:user' | chpasswd
+
+## remove sshd's motd so it doesn't interfere with our banners
+RUN sed -i '/pam_motd/d' /etc/pam.d/sshd
+
+## Default gateway config
+COPY scripts/config_default.gateway /etc/userlandhost/config
+
+## docker CLI only (no daemon), as a single static binary.
 ARG DOCKER_CLI_VERSION=27.3.1
 RUN set -eux; \
     arch="$(uname -m)"; \
@@ -25,13 +33,10 @@ RUN set -eux; \
     install -o root -g root -m 0755 /tmp/docker/docker /usr/local/bin/docker; \
     rm -rf /tmp/docker
 
-# Harness scripts, spawner, default config.
-COPY scripts/ /opt/userlandhost/scripts/
+COPY scripts/gateway-init.sh scripts/launch-new-instance.sh scripts/spawn.c /opt/userlandhost/scripts/
 RUN set -eux; \
-    install -o root -g root -m 0755 /opt/userlandhost/scripts/entrypoint.sh     /usr/local/bin/userlandhost-entrypoint; \
-    install -o root -g root -m 0755 /opt/userlandhost/scripts/gateway-init.sh   /usr/local/bin/userlandhost-gateway-init; \
-    install -o root -g root -m 0755 /opt/userlandhost/scripts/instance-init.sh  /usr/local/bin/userlandhost-instance-init; \
-    install -o root -g root -m 0755 /opt/userlandhost/scripts/run-instance.sh   /usr/local/bin/userlandhost-run-instance; \
+    install -o root -g root -m 0755 /opt/userlandhost/scripts/gateway-init.sh /usr/local/bin/userlandhost-gateway-init; \
+    install -o root -g root -m 0755 /opt/userlandhost/scripts/launch-new-instance.sh /usr/local/bin/userlandhost-launch-new-instance; \
     gcc -std=gnu11 -O2 \
         -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion \
         -Wcast-qual -Wwrite-strings -Wstrict-prototypes -Wmissing-prototypes \
@@ -39,19 +44,31 @@ RUN set -eux; \
         -o /usr/local/bin/userlandhost-spawn /opt/userlandhost/scripts/spawn.c; \
     chown root:root /usr/local/bin/userlandhost-spawn; \
     chmod 4755 /usr/local/bin/userlandhost-spawn; \
-    mkdir -p /etc/userlandhost; \
-    install -o root -g root -m 0644 /opt/userlandhost/scripts/config.defaults /etc/userlandhost/config
+    rm -rf /opt/userlandhost/scripts; \
+    rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
 
-# drop Debian's own motd and pam_motd so they don't interfere with out banners.
-RUN rm -f /etc/motd \
-    && rm -f /etc/update-motd.d/* 2>/dev/null || true; \
-    sed -i '/pam_motd/d' /etc/pam.d/sshd 2>/dev/null || true
+ENTRYPOINT ["/usr/local/bin/userlandhost-gateway-init"]
 
-# Default user (workloads may override).
+
+# instance
+FROM debian:bookworm-slim AS instance
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1
+
+RUN apt-get update && apt-get install --no-install-recommends -y \
+        ca-certificates procps iproute2 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Default login user (workloads may override).
 RUN useradd -m -s /bin/bash -d /home/user user \
     && echo 'user:user' | chpasswd
 
-# drop the base image's sshd host keys
-RUN rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
+## Default instance config
+COPY scripts/config_default.instance /etc/userlandhost/config
 
-ENTRYPOINT ["/usr/local/bin/userlandhost-entrypoint"]
+COPY scripts/instance-init.sh /opt/userlandhost/scripts/
+RUN install -o root -g root -m 0755 /opt/userlandhost/scripts/instance-init.sh /usr/local/bin/userlandhost-instance-init \
+    && rm -rf /opt/userlandhost/scripts
+
+ENTRYPOINT ["/usr/local/bin/userlandhost-instance-init"]
