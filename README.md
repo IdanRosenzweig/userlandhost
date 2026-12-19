@@ -96,6 +96,7 @@ Build both targets (`--target gateway` / `--target instance`), set `ULH_INSTANCE
 | `ULH_SETUP_LOOP` | `0` | create `/dev/loopN` nodes (needs privileged) |
 | `ULH_MEMORY` / `ULH_CPUS` / `ULH_PIDS` | `512m` / `0.5` / `200` | per-instance caps |
 | `ULH_STORAGE_SIZE` | — | writable-layer cap (needs a quota-capable storage driver) |
+| `ULH_NOFILE` | — | `--ulimit nofile=` value, e.g. `1048576` or `soft:hard` (empty = engine/daemon default) |
 | `ULH_TIMEOUT_TOTAL` | `1800` | hard wall-clock seconds per session |
 | `ULH_TIMEOUT_IDLE` | `600` | idle shell `TMOUT` (0 disables) |
 | `ULH_MAX_INSTANCES` | `32` | concurrent instances of this workload |

@@ -7,14 +7,8 @@ CONF=/etc/userlandhost/config
 # shellcheck source=/dev/null
 [ -r "$CONF" ] && . "$CONF"
 
-if [ -z "${ULH_PORT:-}" ]; then
-    echo "userlandhost-gateway: ULH_PORT is not set; refusing to start." >&2
-    exit 1
-fi
-if [ -z "${ULH_FRONTEND:-}" ]; then
-    echo "userlandhost-gateway: ULH_FRONTEND is not set; refusing to start." >&2
-    exit 1
-fi
+: "${ULH_PORT:?userlandhost-gateway: ULH_PORT is not set; refusing to start.}"
+: "${ULH_FRONTEND:?userlandhost-gateway: ULH_FRONTEND is not set; refusing to start.}"
 
 port="${ULH_PORT}"
 
@@ -50,7 +44,8 @@ AllowUsers user
 PermitTTY yes
 ForceCommand /usr/local/bin/userlandhost-spawn
 EOF
-        host_key="${ULH_SSH_HOST_KEY:-}"
+        : "${ULH_SSH_HOST_KEY?userlandhost-gateway: ULH_SSH_HOST_KEY is not set; refusing to start.}"
+        host_key="${ULH_SSH_HOST_KEY}"
         if [ -n "${host_key}" ]; then
             if [ ! -f "${host_key}" ]; then
                 echo "userlandhost-gateway: ULH_SSH_HOST_KEY=${host_key} not found; refusing to start." >&2
