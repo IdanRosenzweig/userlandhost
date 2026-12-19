@@ -25,6 +25,12 @@ case "${ULH_FRONTEND}" in
             "EXEC:/usr/local/bin/userlandhost-spawn,pty,stderr,setsid,sigint,sane"
         ;;
     ssh)
+        : "${ULH_SSH_USER:?userlandhost-gateway: ULH_SSH_USER is not set; refusing to start.}"
+        : "${ULH_SSH_PASSWORD:?userlandhost-gateway: ULH_SSH_PASSWORD is not set; refusing to start.}"
+        id -u "${ULH_SSH_USER}" >/dev/null 2>&1 \
+            || useradd -m -s /bin/bash -d "/home/${ULH_SSH_USER}" "${ULH_SSH_USER}"
+        echo "${ULH_SSH_USER}:${ULH_SSH_PASSWORD}" | chpasswd
+
         mkdir -p /var/run/sshd /etc/ssh/sshd_config.d
         cat >/etc/ssh/sshd_config.d/userlandhost.conf <<'EOF'
 PermitRootLogin no
@@ -40,10 +46,10 @@ MaxStartups 30:50:60
 MaxSessions 1
 LoginGraceTime 30
 MaxAuthTries 3
-AllowUsers user
 PermitTTY yes
 ForceCommand /usr/local/bin/userlandhost-spawn
 EOF
+        echo "AllowUsers ${ULH_SSH_USER}" >>/etc/ssh/sshd_config.d/userlandhost.conf
         : "${ULH_SSH_HOST_KEY?userlandhost-gateway: ULH_SSH_HOST_KEY is not set; refusing to start.}"
         host_key="${ULH_SSH_HOST_KEY}"
         if [ -n "${host_key}" ]; then

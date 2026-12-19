@@ -9,14 +9,10 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
         ca-certificates openssh-server socat curl gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 
-## Default login user (workloads may override).
-RUN useradd -m -s /bin/bash -d /home/user user \
-    && echo 'user:user' | chpasswd
-
 ## remove sshd's motd so it doesn't interfere with our banners
 RUN sed -i '/pam_motd/d' /etc/pam.d/sshd
 
-## Default gateway config
+## default gateway config
 COPY scripts/config_default.gateway /etc/userlandhost/config
 
 ## docker CLI only (no daemon), as a single static binary.
@@ -60,11 +56,11 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
         ca-certificates procps iproute2 \
     && rm -rf /var/lib/apt/lists/*
 
-# Default login user (workloads may override).
+## default login user
 RUN useradd -m -s /bin/bash -d /home/user user \
     && echo 'user:user' | chpasswd
 
-## Default instance config
+## default instance config
 COPY scripts/config_default.instance /etc/userlandhost/config
 
 COPY scripts/instance-init.sh /opt/userlandhost/scripts/

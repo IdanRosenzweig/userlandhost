@@ -86,8 +86,9 @@ Build both targets (`--target gateway` / `--target instance`), set `ULH_INSTANCE
 |-----|---------|---------|
 | `ULH_NAME` | `workload` | identity; namespaces the instance label |
 | `ULH_INSTANCE_IMAGE` | — | the **instance** image the spawner runs per connection (**= your instance image tag**) |
-| `ULH_FRONTEND` | `ssh` | `ssh` (password `user`, forced command) or `tcp` (raw nc) |
+| `ULH_FRONTEND` | `ssh` | `ssh` (password login, forced command) or `tcp` (raw nc) |
 | `ULH_PORT` | `2222` | internal listen port |
+| `ULH_SSH_USER` / `ULH_SSH_PASSWORD` | `user` / `user` | gateway SSH login credentials (ssh only) |
 | `ULH_SSH_HOST_KEY` | — | path to a custom gateway SSH host key (ssh only; empty = ephemeral keys per deployment) |
 | `ULH_PRIVILEGED` | `0` | `1` = full `--privileged` |
 | `ULH_CAPS` | — | comma caps when not privileged |

@@ -20,7 +20,7 @@ Two images, one per role, built as separate targets of one Dockerfile.
 The only long-lived container.
 Runs **only** a front-end (`sshd` or `socat`), never workload code, and funnels every connection through `userlandhost-spawn`:
 
-- **SSH:** `sshd` with `ForceCommand /usr/local/bin/userlandhost-spawn`, password login as `user`, forwarding/agent/tty-escape hardening. The user never reaches a gateway shell.
+- **SSH:** `sshd` with `ForceCommand /usr/local/bin/userlandhost-spawn`, password login as `ULH_SSH_USER` (default `user`), forwarding/agent/tty-escape hardening. The user never reaches a gateway shell.
 - **TCP:** `socat TCP-LISTEN:…,fork EXEC:userlandhost-spawn,pty` — one forked spawner per connection.
 
 `userlandhost-spawn` is a tiny **setuid-root** C program: it scrubs the environment, keeps a sane `PATH`/`TERM`, becomes full root, and `exec`s the launcher.
