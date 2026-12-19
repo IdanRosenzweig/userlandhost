@@ -7,6 +7,10 @@ ULH_FRONTEND=ssh
 ULH_PORT=2222
 ULH_SSH_USER=user
 ULH_SSH_PASSWORD=user
+# Alternative to the consts above: path to a file (provided by the workload)
+# whose first line holds the user / password. Set at most one of each pair.
+ULH_SSH_USER_FILE=
+ULH_SSH_PASSWORD_FILE=
 ULH_SSH_HOST_KEY=
 
 ULH_PRIVILEGED=0
