@@ -1,4 +1,4 @@
-# Secrets — never commit real secrets or keys.
+# secrets and keys
 secret
 secret.txt
 *.secret
@@ -8,7 +8,7 @@ secrets/
 *_key.pub
 *.key
 
-# Build / compile artifacts
+# build artifacts
 *.o
 *.a
 *.so
@@ -23,7 +23,7 @@ __pycache__/
 .venv/
 venv/
 
-# Editors / OS
+# editors and operating systems
 .DS_Store
 *.swp
 *~

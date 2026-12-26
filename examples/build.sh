@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Build the template workload's two images (the gateway and instance targets of
-# its one Dockerfile). Copy and adjust the names/path for your own workload.
+# builds the two images of the template workload. copy it and change the names for your own workload.
 set -euo pipefail
 
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+examples=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+workload=template
 
-docker build --target gateway  -t userlandhost-template-gateway:latest  "$DIR/template"
-docker build --target instance -t userlandhost-template-instance:latest "$DIR/template"
+for role in gateway instance; do
+  docker build --target "$role" --tag "userlandhost-$workload-$role:latest" "$examples/$workload"
+done

@@ -1,70 +1,59 @@
-# userlandhost base images.
+# syntax=docker/dockerfile:1.7
+# the userlandhost base images: the targets "gateway" and "instance".
+
+ARG debian_image=debian:bookworm-slim
+
+# the digest makes sure that it is always the same file
+ARG docker_cli_image=docker:29.10.2-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439
+
+# where the harness lives in both images
+ARG harness_dir=/usr/local/lib/userlandhost
+
+
+# only the Docker client is taken from here
+FROM ${docker_cli_image} AS docker_cli
+
+
+# compiles spawn, so that no compiler ends up in the gateway
+FROM ${debian_image} AS builder
+ARG harness_dir
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev
+COPY scripts/spawn.c /build/
+RUN gcc -std=gnu11 -O2 -D_FORTIFY_SOURCE=2 -fstack-protector-strong -fPIE -pie -Wl,-z,relro,-z,now -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wcast-qual -Wwrite-strings -Wstrict-prototypes -Wmissing-prototypes -Wformat=2 -Wundef -Wvla -Werror "-DLAUNCHER=\"${harness_dir}/launch_instance.sh\"" -o /build/spawn /build/spawn.c
+
 
 # gateway
-FROM debian:bookworm-slim AS gateway
-
+FROM ${debian_image} AS gateway
+ARG harness_dir
 ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssh-server socat && rm -rf /var/lib/apt/lists/*
 
-RUN apt-get update && apt-get install --no-install-recommends -y \
-        ca-certificates openssh-server socat curl gcc libc6-dev \
-    && rm -rf /var/lib/apt/lists/*
+## every gateway gets its own host key, not one that is the same in all copies of this image
+RUN rm -f /etc/ssh/ssh_host_*
 
-## remove sshd's motd so it doesn't interfere with our banners
-RUN sed -i '/pam_motd/d' /etc/pam.d/sshd
+COPY --from=docker_cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --chmod=0755 scripts/gateway_init.sh scripts/launch_instance.sh scripts/reap_instances.sh scripts/health_check.sh ${harness_dir}/
+COPY --chmod=0644 scripts/common.sh scripts/gateway_common.sh scripts/sshd_config ${harness_dir}/
+COPY --chmod=0644 scripts/config_default.gateway ${harness_dir}/config_default
+COPY --from=builder --chmod=4755 /build/spawn ${harness_dir}/spawn
 
-## default gateway config
-COPY scripts/config_default.gateway /etc/userlandhost/config
-
-## docker CLI only (no daemon), as a single static binary.
-ARG DOCKER_CLI_VERSION=27.3.1
-RUN set -eux; \
-    arch="$(uname -m)"; \
-    case "$arch" in \
-        x86_64)  dlarch=x86_64 ;; \
-        aarch64) dlarch=aarch64 ;; \
-        *) echo "unsupported arch: $arch" >&2; exit 1 ;; \
-    esac; \
-    curl -fsSL "https://download.docker.com/linux/static/stable/${dlarch}/docker-${DOCKER_CLI_VERSION}.tgz" \
-        | tar -xz -C /tmp docker/docker; \
-    install -o root -g root -m 0755 /tmp/docker/docker /usr/local/bin/docker; \
-    rm -rf /tmp/docker
-
-COPY scripts/gateway-init.sh scripts/launch-new-instance.sh scripts/spawn.c /opt/userlandhost/scripts/
-RUN set -eux; \
-    install -o root -g root -m 0755 /opt/userlandhost/scripts/gateway-init.sh /usr/local/bin/userlandhost-gateway-init; \
-    install -o root -g root -m 0755 /opt/userlandhost/scripts/launch-new-instance.sh /usr/local/bin/userlandhost-launch-new-instance; \
-    gcc -std=gnu11 -O2 \
-        -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion \
-        -Wcast-qual -Wwrite-strings -Wstrict-prototypes -Wmissing-prototypes \
-        -Wformat=2 -Wundef -Wvla -Werror \
-        -o /usr/local/bin/userlandhost-spawn /opt/userlandhost/scripts/spawn.c; \
-    chown root:root /usr/local/bin/userlandhost-spawn; \
-    chmod 4755 /usr/local/bin/userlandhost-spawn; \
-    rm -rf /opt/userlandhost/scripts; \
-    rm -f /etc/ssh/ssh_host_*_key /etc/ssh/ssh_host_*_key.pub
-
-ENTRYPOINT ["/usr/local/bin/userlandhost-gateway-init"]
+## an entrypoint cannot use the variable, so it goes through a link
+RUN ln -s "${harness_dir}/gateway_init.sh" /usr/local/bin/userlandhost_gateway && ln -s "${harness_dir}/health_check.sh" /usr/local/bin/userlandhost_health && mkdir -p /etc/userlandhost
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s CMD ["userlandhost_health"]
+ENTRYPOINT ["userlandhost_gateway"]
 
 
 # instance
-FROM debian:bookworm-slim AS instance
+FROM ${debian_image} AS instance
+ARG harness_dir
+ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates procps iproute2 && rm -rf /var/lib/apt/lists/*
 
-ENV DEBIAN_FRONTEND=noninteractive \
-    PYTHONUNBUFFERED=1
+## the default user of a session
+RUN useradd --create-home --shell /bin/bash user && echo user:user | chpasswd
 
-RUN apt-get update && apt-get install --no-install-recommends -y \
-        ca-certificates procps iproute2 \
-    && rm -rf /var/lib/apt/lists/*
-
-## default login user
-RUN useradd -m -s /bin/bash -d /home/user user \
-    && echo 'user:user' | chpasswd
-
-## default instance config
-COPY scripts/config_default.instance /etc/userlandhost/config
-
-COPY scripts/instance-init.sh /opt/userlandhost/scripts/
-RUN install -o root -g root -m 0755 /opt/userlandhost/scripts/instance-init.sh /usr/local/bin/userlandhost-instance-init \
-    && rm -rf /opt/userlandhost/scripts
-
-ENTRYPOINT ["/usr/local/bin/userlandhost-instance-init"]
+COPY --chmod=0755 scripts/instance_init.sh ${harness_dir}/
+COPY --chmod=0644 scripts/common.sh ${harness_dir}/
+COPY --chmod=0644 scripts/config_default.instance ${harness_dir}/config_default
+RUN ln -s "${harness_dir}/instance_init.sh" /usr/local/bin/userlandhost_instance && mkdir -p /etc/userlandhost /opt/userlandhost
+ENTRYPOINT ["userlandhost_instance"]

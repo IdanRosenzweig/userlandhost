@@ -1,23 +1,32 @@
-# Build the images first, then run the gateway:
-#   ./build.sh
-#   docker compose up -d
-# build.sh builds both targets (gateway + instance); the gateway spawns the
-# instance image per connection (via ULH_INSTANCE_IMAGE in its config).
+# runs the gateway of the template workload. build the images first:
+#
+#   scripts/build.sh
+#   examples/build.sh
+#   docker compose -f examples/docker-compose.yml up -d
 
 services:
   template-gateway:
     image: userlandhost-template-gateway:latest
     restart: always
-    ports:
-      - "2222:2222"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    mem_limit: 256m
-    cpus: 0.25
-    pids_limit: 200
 
-  # myapp-gateway:
-  #   image: userlandhost-myapp-gateway:latest
-  #   restart: always
-  #   ports: [ "2300:2222" ]
-  #   volumes: [ "/var/run/docker.sock:/var/run/docker.sock" ]
+    # when it stops, the gateway removes its instances first
+    stop_grace_period: 40s
+    ports:
+      # only this machine can connect. remove the address to let others in, after changing the password.
+      - "127.0.0.1:2222:2222"
+    volumes:
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+    # environment:
+      # the secret of every instance. see README.md for a different one per instance.
+      # ULH_SECRET: something
+    # each session takes about 15 processes and 12 MB in the gateway. these limits have to fit ULH_MAX_INSTANCES and the logins next to it.
+    mem_limit: 512m
+    cpus: 0.25
+    pids_limit: 1000
+
+    # anybody who can reach the port can cause log lines, and by default Docker keeps all of them
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

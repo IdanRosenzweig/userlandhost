@@ -1,70 +1,65 @@
-#!/bin/bash
-# Build the userlandhost base images as multi-arch images and push them. Needs docker buildx.
-# Builds both role images from the one base/ context: <REPO>-gateway-base and <REPO>-instance-base.
-# See README.md. Tags :<VERSION> (arg 1, or `git describe`) and :latest.
+#!/usr/bin/env bash
+# builds the base images for several architectures and pushes them. needs docker buildx.
+#
 #   REPO=docker.io/<user>/userlandhost scripts/publish.sh [v0.1.0]
-# Env: REPO (required, a prefix); PLATFORMS; PUSH=0 (build only); REGISTRY_USER + REGISTRY_PASSWORD (non-interactive login); SKIP_LOGIN=1.
+#
+# REPO is a prefix: the images are <REPO>-gateway-base and <REPO>-instance-base, tagged with the version and "latest".
+# the version is the first argument, or what git describe says.
+# optional: PLATFORMS, BUILDER, PUSH=0 (only build), SKIP_LOGIN=1, REGISTRY_USER and REGISTRY_PASSWORD (login without a prompt).
+set -euo pipefail
 
-set -Eeuo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+repo=${REPO:?set REPO to a prefix like docker.io/me/userlandhost}
+platforms=${PLATFORMS:-linux/amd64,linux/arm64}
+push=${PUSH:-1}
+builder=${BUILDER:-userlandhost-builder}
+version=${1:-$(git -C "$root" describe --tags --always 2> /dev/null || echo dev)}
 
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-
-REPO="${REPO:?set REPO=<registry>/<namespace>/userlandhost (e.g. docker.io/me/userlandhost or ghcr.io/me/userlandhost); the gateway/instance images are pushed as <REPO>-gateway-base and <REPO>-instance-base}"
-PLATFORMS="${PLATFORMS:-linux/amd64,linux/arm64}"
-PUSH="${PUSH:-1}"
-VERSION="${1:-$(git -C "$ROOT" describe --tags --always 2>/dev/null || echo dev)}"
-
-# Multi-platform builds need the docker-container driver (the default "docker" driver cannot emit a multi-arch manifest).
-# Create a dedicated builder once.
-BUILDER=userlandhost-builder
-if ! docker buildx inspect "$BUILDER" >/dev/null 2>&1; then
-    echo "creating buildx builder '$BUILDER' (docker-container driver)"
-    docker buildx create --name "$BUILDER" --driver docker-container --bootstrap >/dev/null
-fi
-
-out=(--push)
-[ "$PUSH" = 1 ] || out=(--output=type=cacheonly)
-
-# --- registry login (only when pushing) -----------------------------------
-# Registry host = first path segment of REPO; a bare Docker Hub name like "me/userlandhost" (no host) logs in to docker.io.
-if [ "$PUSH" = 1 ] && [ "${SKIP_LOGIN:-0}" != 1 ]; then
-    registry="${REPO%%/*}"
-    case "$registry" in
-        *.*|*:*|localhost) ;;         # looks like a host[:port]
-        *) registry="docker.io" ;;    # bare Docker Hub shorthand
-    esac
-    if [ -n "${REGISTRY_USER:-}" ] && [ -n "${REGISTRY_PASSWORD:-}" ]; then
-        echo "logging in to ${registry} as ${REGISTRY_USER} (non-interactive)"
-        printf '%s' "${REGISTRY_PASSWORD}" \
-            | docker login "$registry" -u "${REGISTRY_USER}" --password-stdin
-    else
-        echo "logging in to ${registry} (set REGISTRY_USER + REGISTRY_PASSWORD to script this)"
-        docker login "$registry"
-    fi
-fi
-
-echo "building from ${REPO}"
-echo "  version   : ${VERSION}"
-echo "  platforms : ${PLATFORMS}"
-echo "  push      : ${PUSH}"
-
-build_target() {
-    target="$1"
-    image="${REPO}-${target}-base"
-    echo "building ${image} (target ${target})"
-    docker buildx build \
-        --builder "$BUILDER" \
-        --platform "$PLATFORMS" \
-        --target "$target" \
-        -t "${image}:${VERSION}" \
-        -t "${image}:latest" \
-        "${out[@]}" \
-        "$ROOT/base"
-    if [ "$PUSH" = 1 ]; then
-        echo "pushed ${image}:${VERSION} and ${image}:latest"
-        docker buildx imagetools inspect "${image}:${VERSION}"
-    fi
+# prepare_builder: the default builder of Docker cannot always build for several platforms at once
+prepare_builder() {
+  docker buildx inspect "$builder" > /dev/null 2>&1 && return
+  echo "creating the buildx builder '$builder'"
+  docker buildx create --name "$builder" --driver docker-container --bootstrap > /dev/null
 }
 
-build_target gateway
-build_target instance
+# find_registry: prints the registry of REPO. a name without a host belongs to Docker Hub.
+find_registry() {
+  local first=${repo%%/*}
+  case "$first" in
+    *.* | *:* | localhost) echo "$first" ;;
+    *) echo docker.io ;;
+  esac
+}
+
+log_in() {
+  local registry
+  registry=$(find_registry)
+  echo "logging in to $registry"
+  if [ -n "${REGISTRY_USER:-}" ] && [ -n "${REGISTRY_PASSWORD:-}" ]; then
+    docker login "$registry" --username "$REGISTRY_USER" --password-stdin <<< "$REGISTRY_PASSWORD"
+
+  else
+    docker login "$registry"
+  fi
+}
+
+# build_role role: builds and pushes one of the two images
+build_role() {
+  local image=$repo-$1-base output=--push
+  [ "$push" = 1 ] || output=--output=type=cacheonly
+  echo "building $image:$version for $platforms"
+  docker buildx build --builder "$builder" --platform "$platforms" --target "$1" --tag "$image:$version" --tag "$image:latest" "$output" "$root/base"
+  [ "$push" != 1 ] || docker buildx imagetools inspect "$image:$version"
+}
+
+main() {
+  prepare_builder
+  if [ "$push" = 1 ] && [ "${SKIP_LOGIN:-0}" != 1 ]; then
+    log_in
+  fi
+
+  build_role gateway
+  build_role instance
+}
+
+main

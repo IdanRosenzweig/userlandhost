@@ -1,0 +1,33 @@
+# the SSH front end. a client can do one thing: log in with the password and get an instance.
+# gateway_init.sh adds the port, the user, the host key and the forced command.
+
+# password only
+AuthenticationMethods password
+PasswordAuthentication yes
+PubkeyAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+PermitRootLogin no
+UsePAM no
+
+# nothing but the forced command: no TCP, Unix socket, agent or X11 forwarding, and no influence on its environment
+DisableForwarding yes
+PermitTunnel no
+PermitUserEnvironment no
+PermitUserRC no
+PermitTTY yes
+
+# connections that do not turn into an instance must not pile up
+MaxAuthTries 3
+MaxSessions 1
+MaxStartups 30:50:60
+PerSourceMaxStartups 15
+PerSourceNetBlockSize 32:64
+LoginGraceTime 30
+UnusedConnectionTimeout 30
+ClientAliveInterval 30
+ClientAliveCountMax 4
+
+PidFile none
+PrintLastLog no
+PrintMotd no

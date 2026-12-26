@@ -1,0 +1,9 @@
+# the keys instance configs had from the start
+ULH_SETUP_LOOP=0
+ULH_TIMEOUT_TOTAL=1800
+ULH_TIMEOUT_IDLE=600
+ULH_USER=user
+ULH_SECRET_PATH=/root/secret
+ULH_COMMAND=
+ULH_BANNER=1
+ULH_WORKLOAD_BANNER=/opt/userlandhost/banner.sh

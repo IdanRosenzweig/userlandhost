@@ -1,11 +1,6 @@
-ULH_SETUP_LOOP=0
+# the settings of the instance. the README.md of the repository explains all of them.
+ULH_USER=user
 
+# seconds. use the same total in config.gateway.
 ULH_TIMEOUT_TOTAL=1800
 ULH_TIMEOUT_IDLE=600
-
-ULH_USER=user
-ULH_SECRET_PATH=/root/secret
-ULH_COMMAND=
-
-ULH_BANNER=1
-ULH_WORKLOAD_BANNER=

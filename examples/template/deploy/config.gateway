@@ -1,22 +1,27 @@
+# the settings of the gateway. the README.md of the repository explains all of them.
 ULH_NAME=template
 ULH_INSTANCE_IMAGE=userlandhost-template-instance:latest
 
+# front end. change the password before others can reach the port.
 ULH_FRONTEND=ssh
 ULH_PORT=2222
 ULH_SSH_USER=user
 ULH_SSH_PASSWORD=user
-ULH_SSH_USER_FILE=
-ULH_SSH_PASSWORD_FILE=
-ULH_SSH_HOST_KEY=
 
-ULH_PRIVILEGED=0
-ULH_CAPS=
-ULH_DEVICES=
+# privileges. set the last one to 0 if your workload needs sudo or other setuid programs.
 ULH_NETWORK=none
+ULH_NO_NEW_PRIVILEGES=1
 
+# disk: the image is read-only, and what can be written is in memory and limited
+ULH_READ_ONLY=1
+ULH_TMPFS=/tmp:32m,/run:8m:0755,/home/user:32m
+
+# resources
 ULH_MEMORY=256m
 ULH_CPUS=0.25
 ULH_PIDS=100
-ULH_STORAGE_SIZE=
-ULH_NOFILE=
 ULH_MAX_INSTANCES=16
+ULH_MAX_PER_CLIENT=4
+
+# seconds. use the same value in config.instance.
+ULH_TIMEOUT_TOTAL=1800

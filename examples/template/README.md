@@ -1,30 +1,30 @@
-# Example workload
+# Template workload
 
-A complete, minimal userlandhost workload: a disposable interactive shell.
-Each connection gets its own isolated container as an unprivileged user, torn down on disconnect.
-Copy this directory to start.
+A small but complete workload: a disposable shell. Copy this directory to start your own.
 
 ## Files
 
-- `Dockerfile` — two targets: a **gateway** (`FROM userlandhost-gateway-base`) and an **instance** (`FROM userlandhost-instance-base`) that adds a demo note under `/opt/demo` and a root-only `/root/secret` (shows the privilege boundary).
-- `deploy/config.gateway` — front-end + spawn config (ports, instance image, limits; least privilege: no `--privileged`).
-- `deploy/config.instance` — session config (login user, timeouts, secret path).
-- *(no `boot.sh` — this example starts no daemons.)*
+- [Dockerfile](Dockerfile): the gateway and the instance image. The instance has a note in `/opt/demo`.
+- [deploy/config.gateway](deploy/config.gateway): the login, the privileges and the limits
+- [deploy/config.instance](deploy/config.instance): the session
 
-## Build & run
+## Running it
+
+Run these in the root of the repository:
 
 ```bash
-../../scripts/build.sh          # base images (once)
-../build.sh                     # this workload's gateway + instance images
-docker compose -f ../docker-compose.yml up -d
-ssh -p 2222 user@localhost      # password: user
+scripts/build.sh
+examples/build.sh
+docker compose -f examples/docker-compose.yml up -d
+ssh -p 2222 user@localhost
 ```
 
-As the unprivileged user you can read `/opt/demo/README` but not `/root/secret`; disconnecting destroys the instance.
+The password is `user`. Look at `/opt/demo/README`, and create a file in your home: it is gone when you connect again.
 
-## Adapting it
+## Making it yours
 
-1. Replace the instance `RUN` block with your own programs and toolchain.
-2. For daemons, add `deploy/boot.sh` and `COPY` it to `/opt/userlandhost/boot.sh` in the instance target.
-3. Set privileges/limits in `deploy/config.gateway` (e.g. `ULH_PRIVILEGED=1` for full kernel privileges).
-4. For a per-instance secret, pass `ULH_SECRET` — see the repository README.
+1. Give the workload its own `ULH_NAME`, `ULH_INSTANCE_IMAGE` and password.
+2. Replace the demo in the instance with your programs.
+3. For daemons, write `deploy/boot.sh` and copy it to `/opt/userlandhost/boot.sh`.
+4. If your workload needs `sudo` or other setuid programs, set `ULH_NO_NEW_PRIVILEGES=0`.
+5. If it has to write elsewhere, add the place to `ULH_TMPFS`.

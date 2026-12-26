@@ -1,13 +1,18 @@
-# userlandhost instance default config. Workloads may override with their own config.
+# the value of every instance setting that a workload does not set in its own config.
 
+# create loop device nodes. needs a privileged instance.
 ULH_SETUP_LOOP=0
 
+# seconds. the idle timeout is a convenience that the user can turn off. 0 disables it.
 ULH_TIMEOUT_TOTAL=1800
 ULH_TIMEOUT_IDLE=600
 
+# the account of the session, and what it runs. an empty command means a login shell.
 ULH_USER=user
-ULH_SECRET_PATH=/root/secret
 ULH_COMMAND=
+
+# where the secret goes, if the gateway passes one
+ULH_SECRET_PATH=/root/secret
 
 ULH_BANNER=1
 ULH_WORKLOAD_BANNER=

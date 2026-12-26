@@ -1,0 +1,20 @@
+# the keys gateway configs had from the start. workloads that know no others have to keep working.
+# e2e.sh appends the name and what a test needs.
+ULH_INSTANCE_IMAGE=userlandhost_e2e_instance:e2e
+ULH_FRONTEND=ssh
+ULH_PORT=2222
+ULH_SSH_USER=user
+ULH_SSH_USER_FILE=
+ULH_SSH_PASSWORD=e2e_password
+ULH_SSH_PASSWORD_FILE=
+ULH_SSH_HOST_KEY=
+ULH_PRIVILEGED=0
+ULH_CAPS=
+ULH_DEVICES=
+ULH_NETWORK=none
+ULH_MEMORY=128m
+ULH_CPUS=0.5
+ULH_PIDS=100
+ULH_STORAGE_SIZE=
+ULH_NOFILE=
+ULH_MAX_INSTANCES=8

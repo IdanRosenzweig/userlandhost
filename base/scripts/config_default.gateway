@@ -1,26 +1,55 @@
-# userlandhost gateway default config. Workloads may override with their own config.
+# the value of every gateway setting that a workload does not set in its own config.
 
+# identity. instances are counted and cleaned up per name.
 ULH_NAME=workload
 ULH_INSTANCE_IMAGE=userlandhost-instance-base:latest
 
+# front end: ssh or tcp
 ULH_FRONTEND=ssh
 ULH_PORT=2222
-ULH_SSH_USER=user
-ULH_SSH_PASSWORD=user
-# Alternative to the consts above: path to a file (provided by the workload)
-# whose first line holds the user / password. Set at most one of each pair.
+
+# SSH login. there is no default, so that nobody runs a gateway with a known password by accident.
+# the files are an alternative: their first line is the user or the password. set at most one of each pair.
+ULH_SSH_USER=
 ULH_SSH_USER_FILE=
+ULH_SSH_PASSWORD=
 ULH_SSH_PASSWORD_FILE=
 ULH_SSH_HOST_KEY=
 
+# privileges of an instance. ULH_CAPS wins over ULH_DROP_CAPS.
 ULH_PRIVILEGED=0
 ULH_CAPS=
+ULH_DROP_CAPS=AUDIT_WRITE,MKNOD,NET_RAW,SETFCAP
 ULH_DEVICES=
+ULH_NO_NEW_PRIVILEGES=0
 ULH_NETWORK=none
 
+# resources of an instance
 ULH_MEMORY=256m
 ULH_CPUS=0.1
 ULH_PIDS=150
-ULH_STORAGE_SIZE=
 ULH_NOFILE=
+
+# bytes. 1 keeps a crash from starting the host's core dump handler, which runs as root outside of the instance. 0 does not.
+ULH_CORE_LIMIT=1
+
+# disk of an instance. without ULH_STORAGE_SIZE or ULH_READ_ONLY nothing bounds it.
+ULH_STORAGE_SIZE=
+ULH_READ_ONLY=0
+ULH_TMPFS=
+
+# how many instances there can be, in total and per client address. 0 turns the second limit off.
 ULH_MAX_INSTANCES=32
+ULH_MAX_PER_CLIENT=0
+
+# seconds. the instance ends its session after ULH_TIMEOUT_TOTAL. the gateway removes it ULH_TIMEOUT_GRACE later, whatever happens inside.
+ULH_TIMEOUT_TOTAL=1800
+ULH_TIMEOUT_GRACE=30
+ULH_REAP_INTERVAL=10
+
+# seconds a connection waits for its turn while others are being set up
+ULH_LAUNCH_WAIT=30
+
+# secret of an instance: a fixed value, or a program in the gateway image that prints a new one for each instance
+ULH_SECRET=
+ULH_SECRET_COMMAND=
